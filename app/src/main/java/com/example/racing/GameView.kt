@@ -13,7 +13,7 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     private val car = Car()
     private val paint = Paint()
     private var thread: Thread? = null
-    private var running = false
+    @Volatile private var running = false
     private var lastTime = 0L
 
     init {
@@ -58,25 +58,24 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
     private fun draw() {
         val canvas: Canvas = holder.lockCanvas() ?: return
         try {
+            val w = canvas.width.toFloat()
+            val h = canvas.height.toFloat()
+
             canvas.drawColor(Color.rgb(135, 206, 235))
 
-            // सड़क (ज़मीन और डामर)
             paint.color = Color.rgb(90, 90, 90)
-            canvas.drawRect(0f, canvas.height * 0.5f, canvas.width.toFloat(), canvas.height.toFloat(), paint)
+            canvas.drawRect(0f, h * 0.5f, w, h, paint)
 
-            // डैशबोर्ड
             paint.color = Color.rgb(30, 30, 30)
-            canvas.drawRect(0f, canvas.height * 0.75f, canvas.width.toFloat(), canvas.height.toFloat(), paint)
+            canvas.drawRect(0f, h * 0.75f, w, h, paint)
 
-            // स्टीयरिंग का सादा आयत
             paint.color = Color.DKGRAY
-            val cx = canvas.width / 2f
-            canvas.drawRect(cx - 80f, canvas.height * 0.82f, cx + 80f, canvas.height * 0.92f, paint)
+            val cx = w / 2f
+            canvas.drawRect(cx - 80f, h * 0.82f, cx + 80f, h * 0.92f, paint)
 
-            // स्पीड दिखाने के लिए सादा टेक्स्ट
             paint.color = Color.WHITE
             paint.textSize = 48f
-            canvas.drawText("Speed: ${car.speed.toInt()}", 40f, canvas.height * 0.7f, paint)
+            canvas.drawText("Speed: ${car.speed.toInt()}", 40f, h * 0.7f, paint)
         } finally {
             holder.unlockCanvasAndPost(canvas)
         }
@@ -90,17 +89,15 @@ class GameView(context: Context) : SurfaceView(context), SurfaceHolder.Callback,
         car.steerLeft = false
         car.steerRight = false
 
-        for (i in 0 until event.pointerCount) {
-            val x = event.getX(i)
-            val y = event.getY(i)
-            if (event.actionMasked == MotionEvent.ACTION_UP) continue
-
-            if (y < h * 0.5f) {
-                // ऊपरी आधा: एक्सेलरेशन (बाएँ/दाएँ से फ़र्क नहीं)
-                car.accelerating = true
-            } else if (y > h * 0.7f) {
-                // निचला हिस्सा: बाएँ आधे पर स्टीयरिंग बाएँ, दाएँ आधे पर दाएँ
-                if (x < w / 2f) car.steerLeft = true else car.steerRight = true
+        if (event.actionMasked != MotionEvent.ACTION_UP) {
+            for (i in 0 until event.pointerCount) {
+                val x = event.getX(i)
+                val y = event.getY(i)
+                if (y < h * 0.5f) {
+                    car.accelerating = true
+                } else if (y > h * 0.7f) {
+                    if (x < w / 2f) car.steerLeft = true else car.steerRight = true
+                }
             }
         }
         return true
